@@ -1,0 +1,71 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  MODEL REGISTRY: which models (on which provider) may be used, grouped in tiers.
+#
+#  Deployment id = "<provider>:<model id>". The same model on two providers = two
+#  deployments; the router can pick either and fail over between them.
+#
+#  TIERS form a capability ladder. The router picks the best-scoring candidate in
+#  a tier (cost + time + success history), and climbs to `escalate_to` only on
+#  evidence (failure, invalid output, low confidence).
+#
+#  Initial candidates: open-weight models from OpenRouter's live list (2026-12-09),
+#  chosen on price, context size and structured-output support. Capability scores
+#  (1-5) are INITIAL GUESSES; the router learns real success rates from runs.
+#  Context sizes and prices are filled automatically by `factory models sync`;
+#  values written here override the synced ones.
+# ─────────────────────────────────────────────────────────────────────────────
+tiers:
+  fast:                 # classification, short summaries
+    candidates:
+      - openrouter:z-ai/glm-5.3-flash
+      - openrouter:qwen/qwen4-35b-a3b
+      - openrouter:openai/gpt-oss-20b
+    escalate_to: instruct
+  instruct:             # requirements extraction, planning
+    candidates:
+      - openrouter:qwen/qwen4-35b-a3b
+      - openrouter:deepseek/deepseek-v4-flash
+      - openrouter:openai/gpt-oss-120b
+    escalate_to: reasoning
+  code_small:           # simple code changes, test writing
+    candidates:
+      - openrouter:qwen/qwen3-coder-next
+      - openrouter:deepseek/deepseek-v4-flash
+      - openrouter:qwen/qwen3-coder-30b-a3b-instruct
+    escalate_to: code_strong
+  code_strong:          # moderate/complex implementation
+    candidates:
+      - openrouter:z-ai/glm-5.3
+      - openrouter:qwen/qwen3-coder
+      - openrouter:deepseek/deepseek-v4-pro
+    escalate_to: code_frontier
+  code_frontier:        # last resort for hard code tasks
+    candidates:
+      - openrouter:moonshotai/kimi-k3.1-pro
+      - openrouter:z-ai/glm-5.4
+    escalate_to: null
+  reasoning:            # architecture, failure analysis, review
+    candidates:
+      - openrouter:deepseek/deepseek-v4-pro
+      - openrouter:openai/gpt-oss-120b
+      - openrouter:z-ai/glm-5.3
+    escalate_to: reasoning_frontier
+  reasoning_frontier:
+    candidates:
+      - openrouter:z-ai/glm-5.4
+      - openrouter:moonshotai/kimi-k3.1-pro
+    escalate_to: null
+
+models:
+  openrouter:z-ai/glm-5.3-flash:            { family: glm,      coding: 3, reasoning: 3, tokens_per_second: 80 }
+  openrouter:qwen/qwen4-35b-a3b:            { family: qwen,     coding: 3, reasoning: 3, tokens_per_second: 90 }
+  openrouter:openai/gpt-oss-20b:            { family: gpt-oss,  coding: 2, reasoning: 3, tokens_per_second: 120 }
+  openrouter:openai/gpt-oss-120b:           { family: gpt-oss,  coding: 3, reasoning: 4, tokens_per_second: 80 }
+  openrouter:deepseek/deepseek-v4-flash:    { family: deepseek, coding: 4, reasoning: 3, tokens_per_second: 60 }
+  openrouter:qwen/qwen3-coder-next:         { family: qwen,     coding: 4, reasoning: 3, tokens_per_second: 70 }
+  openrouter:qwen/qwen3-coder-30b-a3b-instruct: { family: qwen, coding: 3, reasoning: 2, tokens_per_second: 90 }
+  openrouter:z-ai/glm-5.3:                  { family: glm,      coding: 4, reasoning: 4, tokens_per_second: 45 }
+  openrouter:qwen/qwen3-coder:              { family: qwen,     coding: 4, reasoning: 3, tokens_per_second: 50 }
+  openrouter:deepseek/deepseek-v4-pro:      { family: deepseek, coding: 5, reasoning: 5, tokens_per_second: 35 }
+  openrouter:moonshotai/kimi-k3.1-pro:      { family: kimi,     coding: 5, reasoning: 5, tokens_per_second: 35 }
+  openrouter:z-ai/glm-5.4:                  { family: glm,      coding: 5, reasoning: 5, tokens_per_second: 35 }

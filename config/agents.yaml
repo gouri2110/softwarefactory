@@ -1,0 +1,61 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  AGENTS: the single place to configure every agent.
+#
+#  enabled  : turn an agent off completely.
+#  activate : always | never | { min_complexity: ..., or_flags: [...] }
+#             The Requirements Analyst rates each request trivial/simple/moderate/complex
+#             and sets flags; optional agents run only when the rule matches.
+#  model    : tier  -> a tier from models.yaml (router picks the best model in it)
+#             prefer -> pin exact deployments ("provider:model"), tried first in order
+#             by_task_complexity -> different tier per task complexity (Developer)
+#             different_family_from -> independent review (never the same model family)
+# ─────────────────────────────────────────────────────────────────────────────
+defaults:
+  max_output_tokens: 2048
+  temperature: 0.1
+
+agents:
+  repo_analyst:
+    enabled: true
+    activate: always
+    model: { tier: fast, max_context_tokens: 32000 }
+    summarise_modules: lazy
+
+  requirements_analyst:
+    enabled: true
+    activate: always
+    model: { tier: instruct }
+
+  architect:
+    enabled: true
+    activate: { min_complexity: moderate, or_flags: [cross_module, new_component, interface_change, db_change] }
+    model: { tier: reasoning }
+    max_output_tokens: 3000
+
+  task_planner:
+    enabled: true
+    activate: { min_complexity: simple }     # trivial requests get a one-task plan without an LLM
+    model: { tier: instruct }
+
+  developer:
+    enabled: true
+    activate: always
+    model:
+      by_task_complexity:
+        trivial:  { tier: code_small }
+        simple:   { tier: code_small }
+        moderate: { tier: code_strong }
+        complex:  { tier: code_strong }
+    max_output_tokens: 4096
+    max_attempts_per_task: 3
+
+  qa:
+    enabled: true
+    activate: always
+    model: { tier: reasoning }                 # only used to analyse test failures
+    max_healing_iterations: 4
+
+  reviewer:
+    enabled: true
+    activate: { min_complexity: simple }
+    model: { tier: reasoning, different_family_from: developer }

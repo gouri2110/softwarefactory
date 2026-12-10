@@ -1,0 +1,56 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  LLM PROVIDERS: which AI services the factory may use.
+#
+#  No provider is built into the code. Add, remove, enable or disable them here.
+#  Any OpenAI-compatible API needs only an entry like the ones below (no code):
+#  OpenRouter, OpenAI, Groq, Together, Fireworks, DeepInfra, Mistral, DeepSeek,
+#  local Ollama / vLLM / LM Studio, a LiteLLM proxy, ...
+#
+#  api_key_env : NAME of the environment variable holding the key (never the key itself).
+#                Put keys in a .env file in the factory folder (git-ignored) or export them.
+#  cost        : reported    = provider returns the real cost per call (OpenRouter)
+#                price_table = tokens x prices from models.yaml
+#                zero        = local models
+#  Models elsewhere are referenced as  "<provider name>:<model id>".
+# ─────────────────────────────────────────────────────────────────────────────
+providers:
+  openrouter:
+    kind: openai_compatible
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    extras: openrouter            # OpenRouter-specific: real cost lookup + rich model metadata
+    cost: reported
+    structured_output: json_schema
+    enabled: true
+    test_model: z-ai/glm-5.3-flash
+
+  # Example: another cloud provider (OpenAI-compatible). Set GROQ_API_KEY and enable.
+  groq:
+    kind: openai_compatible
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    cost: price_table
+    structured_output: json_object
+    enabled: false
+
+  # Example: models running on this computer via Ollama (http://localhost:11434).
+  local_ollama:
+    kind: openai_compatible
+    base_url: http://localhost:11434/v1
+    api_key_env: null
+    cost: zero
+    structured_output: json_object
+    max_concurrency: 1
+    enabled: false
+
+  # Example: a provider with a non-OpenAI API, via your own adapter class.
+  # my_provider:
+  #   kind: custom
+  #   class: my_package.adapters:MyProvider
+  #   api_key_env: MY_PROVIDER_KEY
+  #   enabled: false
+
+defaults:
+  timeout_s: 120
+  max_retries: 3
+  max_retry_wait_s: 30   # if a provider says "retry after >30s", switch provider instead of waiting

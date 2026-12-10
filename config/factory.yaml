@@ -1,0 +1,61 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  FACTORY SETTINGS: how runs behave.
+# ─────────────────────────────────────────────────────────────────────────────
+state_dir: ~/.factory          # database, run records, caches (override: FACTORY_STATE_DIR)
+
+# Time vs tokens. balanced = equal weight (default). economy = cost first. speed = time first.
+optimization:
+  profile: balanced
+  profiles:
+    economy:  { w_cost: 0.8, w_time: 0.2, escalate_after: 2, speculative: false, max_parallel_dev_tasks: 1 }
+    balanced: { w_cost: 0.5, w_time: 0.5, escalate_after: { trivial: 2, simple: 2, moderate: 1, complex: 1 }, speculative: false, max_parallel_dev_tasks: 3 }
+    speed:    { w_cost: 0.2, w_time: 0.8, escalate_after: 1, speculative: true,  max_parallel_dev_tasks: 3 }
+  background_w_time: 0.1       # time weight for background work nobody waits on
+  stability_margin: 0.10       # keep a model that works unless a rival scores >10% better
+  context_budget_tokens: { trivial: 4000, simple: 8000, moderate: 16000, complex: 24000 }
+
+# Sequential by default; parallel only when safe and worthwhile.
+execution:
+  mode: adaptive               # sequential | adaptive | parallel_max
+  max_parallel_dev_tasks: 3
+  max_parallel_llm_calls: 4
+  max_parallel_containers: 2
+  min_task_seconds: 30
+  background_env_setup: true
+
+# Budget is estimated per task. Going over never pauses the run: it switches to the
+# economy profile and warns. Only the runaway guard stops it (protection against loops/bugs).
+budget:
+  mode: auto
+  on_exceed: continue_economy
+  runaway_guard_multiplier: 5
+  absolute_ceiling_usd: 10     # null = no absolute ceiling
+  time_guard_multiplier: 3
+  time_guard_min_minutes: 30
+
+# Human input only for critical decisions.
+hitl:
+  mode: critical_only          # autonomous | critical_only | always_confirm_plan
+  channel: [dashboard, cli]
+  timeout_action: pause
+  triggers:
+    ambiguity_confidence_below: 0.55
+    destructive_file_ops: true
+    new_dependency: true
+    db_schema_or_migration: true
+    security_sensitive_paths: ["**/auth/**", "**/security/**", "**/*secret*", ".github/workflows/**"]
+    files_changed_exceeds: 25
+    target_tests_unclear: true   # can't tell which repo tests encode the problem statement
+
+llm:
+  max_repair_attempts: 1       # one "please fix your JSON" retry before escalating
+  max_calls_per_request: 8     # hard stop for one logical request (fallbacks + repairs + escalations)
+  circuit_breaker_failures: 3  # consecutive failures before a deployment is benched
+  circuit_breaker_minutes: 5
+  unknown_price_per_mtok: 2.0
+  default_tokens_per_second: 40
+
+# Quality bar: the problem-statement tests in the repo (target tests) pass UNMODIFIED, with no
+# failures introduced elsewhere. Only these gates decide success; all others are advisory.
+quality:
+  blocking_gates: [target_tests, build, new_tests, existing_tests, regression, secrets]
